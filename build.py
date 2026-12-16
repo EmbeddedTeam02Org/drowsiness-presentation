@@ -11,7 +11,7 @@ import pymupdf
 from playwright.sync_api import sync_playwright
 from pptx import Presentation
 from pptx.dml.color import RGBColor
-from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE
 from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Emu, Pt
@@ -64,7 +64,7 @@ def rgb(hex_value):
 def build(slides):
     prs=Presentation()
     prs.slide_width,prs.slide_height=px(1280),px(720)
-    prs.core_properties.title="온디바이스 졸음 경보 시스템"
+    prs.core_properties.title="온디바이스 졸음 방지 시스템"
     prs.core_properties.author="임베디드시스템 2조"
     sections=[]
     for idx,s in enumerate(slides,1):
@@ -80,6 +80,16 @@ def build(slides):
                 shape.fill.solid();shape.fill.fore_color.rgb=rgb(a["color"]);shape.line.fill.background()
                 shape.shadow.inherit=False
                 parts.append(f'<div aria-hidden="true" class="item" style="{style}background:{a["color"]}"></div>')
+            elif a["kind"]=="arrow":
+                x,y,dx,dy=pos
+                connector=page.shapes.add_connector(MSO_CONNECTOR.STRAIGHT,px(x),px(y),px(x+dx),px(y+dy))
+                connector.line.width=Pt(1.8)
+                connector.line.color.rgb=rgb(a["color"])
+                tip=OxmlElement("a:tailEnd");tip.set("type","triangle")
+                connector.line._get_or_add_ln().append(tip)
+                # The schematic uses rightward signal paths and an upward power feed.
+                points=f"{dx-10},-5 {dx},0 {dx-10},5" if dx else f"-5,{dy+10} 0,{dy} 5,{dy+10}"
+                parts.append(f'<svg class="item" aria-hidden="true" style="left:{x}px;top:{y}px;width:1px;height:1px;overflow:visible"><line x1="0" y1="0" x2="{dx}" y2="{dy}" stroke="{a["color"]}" stroke-width="2.4"/><polygon points="{points}" fill="{a["color"]}"/></svg>')
             elif a["kind"]=="photo":
                 bounds,mime,data=photo(a)
                 pic=page.shapes.add_picture(BytesIO(data),*(px(n) for n in bounds))
@@ -107,7 +117,7 @@ def build(slides):
     font=base64.b64encode((ASSETS/"WantedSansVariable.woff2").read_bytes()).decode()
     final=template.replace("@@FONT@@",font).replace("@@SLIDES@@","\n".join(sections)).replace("@@NOTES@@",json.dumps([s.note for s in slides],ensure_ascii=False))
     (ROOT/"index.html").write_text(final,encoding="utf8")
-    (ROOT/"script.md").write_text("# 임베디드시스템 2조 최종발표 대본\n"+"".join(f"\n## {i}. {s.title}\n\n{s.note}\n" for i,s in enumerate(slides,1)),encoding="utf8")
+    (ROOT/"script.md").write_text("# 임베디드시스템 2조 최종발표 대본\n"+"".join(f"\n## {i}. {s.title}\n\n{s.note}\n" for i,s in enumerate(slides,1) if s.note),encoding="utf8")
 
 
 def export(slides):
