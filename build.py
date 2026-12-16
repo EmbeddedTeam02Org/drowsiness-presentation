@@ -2,6 +2,7 @@
 import base64
 import html
 import json
+import math
 import os
 from io import BytesIO
 from pathlib import Path
@@ -87,9 +88,8 @@ def build(slides):
                 connector.line.color.rgb=rgb(a["color"])
                 tip=OxmlElement("a:tailEnd");tip.set("type","triangle")
                 connector.line._get_or_add_ln().append(tip)
-                # The schematic uses rightward signal paths and an upward power feed.
-                points=f"{dx-10},-5 {dx},0 {dx-10},5" if dx else f"-5,{dy+10} 0,{dy} 5,{dy+10}"
-                parts.append(f'<svg class="item" aria-hidden="true" style="left:{x}px;top:{y}px;width:1px;height:1px;overflow:visible"><line x1="0" y1="0" x2="{dx}" y2="{dy}" stroke="{a["color"]}" stroke-width="2.4"/><polygon points="{points}" fill="{a["color"]}"/></svg>')
+                angle=math.degrees(math.atan2(dy,dx))
+                parts.append(f'<svg class="item" aria-hidden="true" style="left:{x}px;top:{y}px;width:1px;height:1px;overflow:visible"><line x1="0" y1="0" x2="{dx}" y2="{dy}" stroke="{a["color"]}" stroke-width="2.4"/><path transform="translate({dx} {dy}) rotate({angle})" d="M 0 0 L -10 -5 L -10 5 Z" fill="{a["color"]}"/></svg>')
             elif a["kind"]=="photo":
                 bounds,mime,data=photo(a)
                 pic=page.shapes.add_picture(BytesIO(data),*(px(n) for n in bounds))

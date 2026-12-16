@@ -38,6 +38,13 @@ def rule(s,x,y,w):
     s.box(x,y,w,2,LINE)
 
 
+def diagram_node(s,x,y,w,h,title,detail="",*,primary=False):
+    s.box(x,y,w,h,BLUE if primary else PALE)
+    s.text(x+15,y+6,w-25,h-12 if not detail else 36,title,25,WHITE if primary else INK,True)
+    if detail:
+        s.text(x+15,y+43,w-25,h-47,detail,18,WHITE if primary else MUTED)
+
+
 def deck():
     slides=[]
     s=Slide("온디바이스 졸음 방지 시스템",
@@ -103,23 +110,41 @@ def deck():
     s.text(66,638,196,43,"실물 배선도  ↗",21,BLUE,True,SOURCE+"/blob/main/docs/figures/wiring.png")
     slides.append(s)
 
-    s=standard("눈 감김 감지부터 경보 해제까지의 데이터 흐름","")
-    for x,w,title,detail in [(66,245,"카메라 영상","얼굴 프레임 입력"),(390,259,"MediaPipe 추론","좌우 눈 감김 점수"),(728,486,"C 제어기","최근 10초 눈 감김률로 경보 단계 판정")]:
-        s.box(x,196,w,96,PALE)
-        s.text(x+15,205,w-25,40,title,28,BLUE,True)
-        s.text(x+15,252,w-25,28,detail,19,MUTED)
-    s.arrow(311,244,386,244,BLUE)
-    s.arrow(649,244,724,244,BLUE)
-    for y,stage,action,result in [(343,"정상 · 주의","상태 표시 · 주의 단계에서 경고음","감시 계속"),(431,"위험","경보음 반복 · 선택한 미션 표시","수학 또는 음성 응답")]:
-        rule(s,66,y,1148)
-        s.text(66,y+11,223,54,stage,29,BLUE,True)
-        s.text(289,y+11,490,54,action,25)
-        s.arrow(792,y+40,855,y+40,BLUE)
-        s.text(874,y+11,342,54,result,25,bold=True)
-    s.box(66,547,1148,92,PALE)
-    s.text(86,553,1103,36,"수학은 리모컨 숫자 입력, 음성은 Whisper 인식 결과로 정답 판정",23,bold=True)
-    s.text(86,594,1105,35,"정답  ·  경보 해제 후 관측 초기화       /       오답  ·  같은 미션에서 재시도",22,BLUE)
-    s.text(66,656,1150,33,"음성 미션은 마이크 준비·녹음 중 경보음을 멈추고, 녹음이 끝나면 재생을 재개합니다.",18,MUTED)
+    s=standard("졸음 판정 및 경보 제어 흐름도","")
+    diagram_node(s,90,177,222,80,"카메라 영상","얼굴 영상 입력")
+    diagram_node(s,377,177,290,80,"MediaPipe 추론","좌우 눈 감김 점수")
+    diagram_node(s,741,177,458,80,"C 제어기","최근 10초의 눈 감김률로 경보 단계 판정",primary=True)
+    s.arrow(312,217,376,217,BLUE)
+    s.arrow(667,217,740,217,BLUE)
+
+    # The controller's two output paths share the top row, then diverge.
+    s.box(811,257,2.4,34,BLUE)
+    s.box(268,289,545,2.4,BLUE)
+    s.arrow(269,290,269,323,BLUE)
+    s.arrow(1024,257,1024,323,BLUE)
+    diagram_node(s,90,324,390,80,"정상 · 주의","LCD 상태 표시 · 주의 단계에서 경고음")
+    diagram_node(s,775,324,424,80,"위험","경보음 반복 · 선택한 미션 표시",primary=True)
+
+    s.arrow(1024,404,1024,479,BLUE)
+    s.box(775,480,424,98,PALE)
+    s.text(790,489,395,34,"수학  ·  리모컨 숫자 입력",23,INK,True)
+    s.text(790,534,395,34,"음성  ·  녹음 후 Whisper 단어 인식",21,INK,True)
+    s.arrow(775,529,692,529,BLUE)
+    diagram_node(s,483,498,208,62,"정답 판정",primary=True)
+    s.arrow(483,529,367,529,BLUE)
+    s.text(386,489,78,33,"정답",20,BLUE,True)
+    diagram_node(s,90,489,276,80,"경보 해제","관측 시간 초기화")
+    s.box(584,447,2.4,51,BLUE)
+    s.box(584,447,247,2.4,BLUE)
+    s.arrow(831,448,831,405,BLUE)
+    s.text(613,409,172,33,"오답 · 재시도",20,BLUE,True)
+
+    # Both continued monitoring and a successful reset return to the camera.
+    s.box(53,217,2.4,313,MUTED)
+    s.box(53,363,37,2.4,MUTED)
+    s.box(53,528,37,2.4,MUTED)
+    s.arrow(54,217,89,217,MUTED)
+    s.text(74,598,1110,49,"음성 미션에서는 마이크 준비와 녹음 중에 경보음을 멈추고, 녹음 직후 재생을 재개합니다.",21,MUTED)
     slides.append(s)
 
     s=standard("눈 감김 분석과 음성 인식 모델",
@@ -151,31 +176,42 @@ def deck():
     s.text(66,640,1140,34,"측정 버전 32013e9  ·  수학 미션 2회, 음성 미션 2회  ·  900 Hz 시험 경보음",18,MUTED)
     slides.append(s)
 
-    s=standard("멀티프로세스 구조와 장치 제어",
-        "추론이나 전사가 끝나기를 기다리는 동안에도 상태등은 깜빡여야 하고 리모컨도 입력을 받아야 합니다. 그래서 영상과 음성을 자식 프로세스로 분리했습니다. 영상 쪽 파이프로는 촬영 시각과 얼굴 유무, 눈 점수가 들어옵니다. 음성 쪽에서는 먼저 녹음 시작과 종료를 알리고, Whisper가 전사를 마치면 단어를 보냅니다. 메인 제어기는 poll로 파이프와 리모컨을 함께 확인하면서 LCD와 경보를 갱신합니다. 입력을 모으고 장치 상태를 바꾸는 곳은 C 제어기 한 곳입니다.")
-    for y,t,msg in [(205,"Python 영상 프로세스","카메라 입력 · Face Landmarker 추론"),(420,"C 음성 프로세스","녹음 및 whisper-cli 실행")]:
-        s.box(66,y,500,135,PALE);s.text(92,y+16,455,48,t,32,bold=True);s.text(92,y+75,455,34,msg,21,MUTED)
-        s.text(587,y+37,172,55,"파이프  →",26,BLUE,True)
-    s.box(762,243,453,275,BLUE);s.text(788,268,400,66,"C 제어기",44,WHITE,True)
-    s.text(789,354,401,40,"poll로 파이프와 IR 입력 처리",24,WHITE)
-    s.text(789,410,409,54,"LCD · 상태등 · 스피커 제어",24,WHITE)
-    s.text(66,623,1144,38,"음성 프로세스가 녹음한 WAV를 whisper-cli에 전달하면, whisper-cli는 인식한 단어를 파이프로 반환합니다.",21,MUTED)
+    s=standard("멀티태스킹 구조와 프로세스별 역할","추론이나 전사가 끝나기를 기다리는 동안에도 상태등은 깜빡여야 하고 리모컨도 입력을 받아야 합니다. 그래서 영상과 음성을 자식 프로세스로 분리했습니다. 영상 쪽 파이프로는 촬영 시각과 얼굴 유무, 눈 점수가 들어옵니다. 음성 쪽에서는 먼저 녹음 시작과 종료를 알리고, Whisper가 전사를 마치면 단어를 보냅니다. 메인 제어기는 poll로 파이프와 리모컨을 함께 확인하면서 LCD와 경보를 갱신합니다. 입력을 모으고 장치 상태를 바꾸는 곳은 C 제어기 한 곳입니다.")
+    diagram_node(s,66,209,437,90,"Python 영상 프로세스","카메라 입력 · Face Landmarker 추론")
+    diagram_node(s,66,381,437,90,"C 음성 프로세스","마이크 녹음 · whisper-cli 실행")
+    diagram_node(s,66,562,437,76,"whisper-cli","영어 단어 전사")
+    s.arrow(503,255,792,255,BLUE)
+    s.text(531,212,251,37,"파이프 · 영상 분석 결과",20,BLUE,True)
+    s.arrow(503,426,792,426,BLUE)
+    s.text(517,379,270,38,"파이프 · 녹음 상태와 인식 결과",19,BLUE,True)
+    s.arrow(154,471,154,561,BLUE)
+    s.text(167,496,125,35,"녹음 WAV",19,MUTED)
+    s.arrow(484,561,484,472,BLUE)
+    s.text(307,496,173,35,"파이프 · 인식 단어",18,BLUE,True)
+
+    s.box(793,209,406,262,BLUE)
+    s.text(816,248,365,68,"C 메인 제어기",40,WHITE,True)
+    s.text(817,350,357,42,"poll로 파이프와 IR 입력 처리",24,WHITE)
+    s.arrow(996,471,996,561,BLUE)
+    diagram_node(s,793,562,406,76,"장치 제어","LCD · 상태등 · 스피커")
     slides.append(s)
 
-    s=standard("파이프로 전달하는 데이터","")
-    for x,w,head in [(66,337,"통신 경로"),(424,364,"전달 데이터"),(806,407,"제어기에서의 용도")]:
-        s.text(x,186,w,50,head,24,MUTED,True)
-    for i,(src,dst,a,b,c,d) in enumerate([
-        ("영상 프로세스","C 제어기","얼굴 유무 · 좌우 눈 점수","촬영 시각 · 추론 완료 시각","영상 추론과 장치 제어 분리","눈 감김률과 경보 단계 판정"),
-        ("음성 프로세스","C 제어기","녹음 시작·종료 신호","음성 인식 결과","LCD와 경보음 제어","음성 미션 정답 판정"),
-        ("whisper-cli","음성 프로세스","영어 단어 전사 결과","","전사 결과를 정리한 뒤","C 제어기에 전달")]):
-        y=250+119*i;rule(s,66,y,1148)
-        s.text(66,y+12,347,41,src,25,BLUE,True)
-        s.text(66,y+59,347,36,"→ "+dst,22,MUTED)
-        s.text(424,y+13,363,40,a,22,bold=True)
-        if b:s.text(424,y+58,362,35,b,21,MUTED)
-        s.text(806,y+13,406,40,c,22)
-        s.text(806,y+58,406,35,d,21,MUTED)
+    s=standard("프로세스 간 파이프 통신","")
+    stages=[(212,"영상 프로세스"),(491,"C 메인 제어기"),(805,"음성 프로세스"),(1100,"whisper-cli")]
+    for x,name in stages:
+        s.box(x-108,182,216,58,BLUE if x==491 else PALE)
+        s.text(x-95,190,201,40,name,24,WHITE if x==491 else INK,True)
+        s.box(x-1,240,2,372,LINE)
+    s.arrow(212,327,490,327,BLUE)
+    s.text(221,251,272,34,"얼굴 유무 · 좌우 눈 점수",20,BLUE,True)
+    s.text(221,287,272,30,"촬영 시각 · 추론 완료 시각",18,MUTED)
+    s.arrow(805,410,492,410,BLUE)
+    s.text(519,359,277,38,"녹음 시작·종료 신호",22,BLUE,True)
+    s.arrow(1100,490,806,490,BLUE)
+    s.text(824,443,275,36,"영어 단어 전사 결과",22,BLUE,True)
+    s.arrow(805,572,492,572,BLUE)
+    s.text(519,523,278,36,"인식한 단어",22,BLUE,True)
+    s.text(66,634,1150,43,"C 제어기는 눈 감김 점수로 경보 단계를 정하고, 녹음 상태와 인식 결과로 LCD·경보음 및 미션 해제를 제어합니다.",20,MUTED)
     slides.append(s)
 
     s=standard("통합 과정의 문제와 수정 사항","각 기능을 한 장치에 통합한 뒤에는 각 기능을 따로 시험했을 때 보이지 않던 문제가 나왔습니다. 첫째, 실제 두 회차에서 첫 판정부터 눈 감김률이 90퍼센트를 넘어서 주의음을 건너뛰었습니다. 위험 판정은 기억해 두되 주의를 최소 1초 거치도록 바꿨습니다. 둘째, 미션을 띄운 뒤에도 카메라가 계속 돌았습니다. 시험 입력으로 재현해 보니 2초 동안 추론이 50번 더 실행됐습니다. 그래서 미션 진입 때 영상 프로세스를 종료하고, 실물 음성 시험에서 정답 전까지 다시 뜨지 않는 것을 확인했습니다.")
@@ -203,7 +239,7 @@ def deck():
 
     s=standard("팀원별 담당 업무",
         "정선우는 얼굴 특징 추론과 스피커 제어를 맡았고, 구근호는 Whisper와 음성 미션을 구현하고 마이크와 케이스를 조립했습니다. 박성민은 리모컨 신호를 키에 매핑하고 곱셈 미션을 구현했습니다. 정지유는 최종 배선, C 메인 제어기와 LCD를 맡아 각 기능을 통합하고 Pi에서 실물 시험을 진행했습니다.")
-    for i,(name,t) in enumerate([("정선우","Face Landmarker 기반 눈 감김 분석 · 스피커 제어"),("구근호","Whisper 음성 인식 및 미션 구현 · 마이크 연결 · 케이스 제작"),("박성민","IR 리모컨 입력 처리 및 키 매핑 · 곱셈 미션 구현"),("정지유","C 메인 제어기 구현 · 시스템 통합 시험")]):
+    for i,(name,t) in enumerate([("정선우","Face Landmarker 기반 눈 감김 분석 · 스피커 제어"),("구근호","Whisper 음성 인식 및 미션 구현 · 마이크 연결 · 케이스 제작"),("박성민","IR 리모컨 입력 처리 및 키 매핑 · 곱셈 미션 구현"),("정지유","시스템 통합 구현 · 회로도 구성")]):
         y=193+107*i;rule(s,66,y,1148);s.text(66,y+19,232,64,name,39,BLUE,True);s.text(308,y+22,910,59,t,28,bold=True)
     slides.append(s)
 
